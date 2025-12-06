@@ -1,0 +1,103 @@
+# Bitnami PostgreSQL Helm Chart values with pgvector support
+# Based on Bitnami PostgreSQL chart, modified for pgvector image
+
+# Allow insecure images (required for pgvector image)
+global:
+  security:
+    allowInsecureImages: true
+
+# Use default image from chart to ensure it works first
+# image:
+#   registry: docker.io
+#   repository: bitnami/postgresql
+#   tag: "16.4.0"
+#   pullPolicy: IfNotPresent
+
+# PostgreSQL version
+postgresqlVersion: "16"
+
+# Authentication
+auth:
+  enablePostgresUser: true
+  postgresPassword: "changeme123"
+  username: "postgres"
+  password: "changeme123"
+  database: "postgres"
+
+# Architecture (standalone for local development)
+architecture: standalone
+
+# Primary configuration
+primary:
+  # Init containers - removed to fix volume mount issues
+  # initContainers:
+  #   - name: fix-permissions
+  #     image: busybox
+  #     command: ['sh', '-c', 'mkdir -p /var/run/postgresql && chmod 755 /var/run/postgresql']
+  #     volumeMounts:
+  #       - name: run-postgresql
+  #         mountPath: /var/run/postgresql
+
+  # Persistence
+  persistence:
+    enabled: true
+    size: 5Gi
+    # Remove storageClass to use default or let the cluster decide
+    # storageClass: "microk8s-hostpath"
+    accessModes:
+      - ReadWriteOnce
+
+  # Enable pgvector and other extensions automatically
+  initdb:
+    scripts:
+      enable_extensions.sql: |
+        CREATE EXTENSION IF NOT EXISTS vector;
+        CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+        CREATE EXTENSION IF NOT EXISTS pg_buffercache;
+
+  # Resources for local development
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: 100m
+    limits:
+      memory: 2048Mi
+      cpu: 500m
+
+# Service configuration
+service:
+  type: ClusterIP
+  ports:
+    postgresql: 5432
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: postgres.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Network policies
+networkPolicy:
+  enabled: true
+
+# Metrics (optional)
+metrics:
+  enabled: false
+
+# Backup (optional)
+backup:
+  enabled: false
+
+# Extra volumes - removed since we're not using the init container
+# extraVolumes:
+#   - name: run-postgresql
+#     emptyDir: {}
+
+# extraVolumeMounts:
+#   - name: run-postgresql
+#     mountPath: /var/run/postgresql
